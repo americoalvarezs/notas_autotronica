@@ -122,7 +122,7 @@
     // PEGA AQUÍ EL ENLACE CSV DE GOOGLE DRIVE
     const URL_CSV_DRIVE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQsR_Fa1nm8extES2lTw5g4Ru_EDDuDhyVqoGPNgWVNxo4ON-thz96Qo_dWQ4UXVcRXDUrF--IEPXPQ/pub?gid=390040772&single=true&output=csv";
 
-    let estudiantes = [];
+    let filasEstudiantes = [];
 
     window.addEventListener('DOMContentLoaded', async () => {
         try {
@@ -132,12 +132,14 @@
             });
             const csvText = await response.text();
             
+            // Leemos como matriz (header: false) para leer por posición exacta y evitar conflictos de nombres duplicados
             const results = Papa.parse(csvText, {
-                header: true,
+                header: false,
                 skipEmptyLines: true
             });
             
-            estudiantes = results.data;
+            // Omitimos la fila 0 (encabezados)
+            filasEstudiantes = results.data.slice(1);
             document.getElementById('resultado').innerHTML = '';
         } catch (err) {
             document.getElementById('resultado').innerHTML = '<p class="error">Error al conectar con Google Drive.</p>';
@@ -145,8 +147,8 @@
         }
     });
 
-    function val(fila, col) {
-        const v = fila[col];
+    function val(fila, idx) {
+        const v = fila[idx];
         return (v === undefined || v === null || String(v).trim() === '') ? '0' : String(v).trim();
     }
 
@@ -163,62 +165,65 @@
             return;
         }
 
-        const est = estudiantes.find(f => limpiarCarnet(f['CARNET']) === buscado);
+        // Índice 2 = Columna C (CARNET)
+        const est = filasEstudiantes.find(f => limpiarCarnet(f[2]) === buscado);
 
         if (!est) {
             contenedor.innerHTML = '<p class="error">Carnet no encontrado. Verifica el número ingresado.</p>';
             return;
         }
 
-        const extraA = parseFloat(val(est, 'puntos adicionales')) || 0;
-        const extraB = parseFloat(val(est, 'puntos adicionales.1')) || 0;
+        // Índice 15 = Columna P (puntos adicionales A)
+        // Índice 16 = Columna Q (puntos adicionales B)
+        const extraA = parseFloat(val(est, 15).replace(',', '.')) || 0;
+        const extraB = parseFloat(val(est, 16).replace(',', '.')) || 0;
 
         let bloqueExtrasHTML = '';
-        if (extraA > 0 || extraB > 0) {
+        if (extraA !== 0 || extraB !== 0) {
             bloqueExtrasHTML = `
                 <div class="bloque">
                     <div class="bloque-titulo">Puntos Adicionales</div>
-                    ${extraA > 0 ? `<div class="fila"><span>Puntos adicionales A:</span><span>+${extraA}</span></div>` : ''}
-                    ${extraB > 0 ? `<div class="fila"><span>Puntos adicionales B:</span><span>+${extraB}</span></div>` : ''}
+                    ${extraA !== 0 ? `<div class="fila"><span>Puntos adicionales A:</span><span>+${extraA}</span></div>` : ''}
+                    ${extraB !== 0 ? `<div class="fila"><span>Puntos adicionales B:</span><span>+${extraB}</span></div>` : ''}
                 </div>
             `;
         }
 
         contenedor.innerHTML = `
             <div class="estudiante-header">
-                <h3>${val(est, 'APELLIDOS')} ${val(est, 'NOMBRES')}</h3>
-                <p><strong>Carnet:</strong> ${limpiarCarnet(est['CARNET'])}</p>
+                <h3>${val(est, 0)} ${val(est, 1)}</h3>
+                <p><strong>Carnet:</strong> ${limpiarCarnet(est[2])}</p>
             </div>
 
             <div class="bloque">
                 <div class="bloque-titulo">Primer Parcial</div>
-                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 'primer parcial evaluacion /5')}</span></div>
-                <div class="fila"><span>Práctica (/5):</span><span>${val(est, 'primer parcial practica /5')}</span></div>
-                <div class="fila"><span>Asistencia (/20):</span><span>${val(est, 'primer parcial asistencia /20')}</span></div>
-                <div class="fila total"><span>Total Primer Parcial (/30):</span><span>${val(est, 'Total primer parcial/30')}</span></div>
+                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 3)}</span></div>
+                <div class="fila"><span>Práctica (/5):</span><span>${val(est, 4)}</span></div>
+                <div class="fila"><span>Asistencia (/20):</span><span>${val(est, 5)}</span></div>
+                <div class="fila total"><span>Total Primer Parcial (/30):</span><span>${val(est, 6)}</span></div>
             </div>
 
             <div class="bloque">
                 <div class="bloque-titulo">Segundo Parcial</div>
-                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 'segundo parcial evaluacion /5')}</span></div>
-                <div class="fila"><span>Práctica (/5):</span><span>${val(est, 'segundo parcial practica /5')}</span></div>
-                <div class="fila"><span>Asistencia (/20):</span><span>${val(est, 'segundo parcial asistencia /20')}</span></div>
-                <div class="fila total"><span>Total Segundo Parcial (/30):</span><span>${val(est, 'Total segundo parcial/30')}</span></div>
+                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 7)}</span></div>
+                <div class="fila"><span>Práctica (/5):</span><span>${val(est, 8)}</span></div>
+                <div class="fila"><span>Asistencia (/20):</span><span>${val(est, 9)}</span></div>
+                <div class="fila total"><span>Total Segundo Parcial (/30):</span><span>${val(est, 10)}</span></div>
             </div>
 
             <div class="bloque">
                 <div class="bloque-titulo">Tercer Parcial</div>
-                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 'Tercer parcial evaluacion /5')}</span></div>
-                <div class="fila"><span>Práctica (/15):</span><span>${val(est, 'Tercer parcial practica /15')}</span></div>
-                <div class="fila"><span>Proyecto (/20):</span><span>${val(est, 'Tercer parcial proyecto /20')}</span></div>
-                <div class="fila total"><span>Total Tercer Parcial:</span><span>${val(est, 'Total tercer parcial')}</span></div>
+                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 11)}</span></div>
+                <div class="fila"><span>Práctica (/15):</span><span>${val(est, 12)}</span></div>
+                <div class="fila"><span>Proyecto (/20):</span><span>${val(est, 13)}</span></div>
+                <div class="fila total"><span>Total Tercer Parcial:</span><span>${val(est, 14)}</span></div>
             </div>
 
             ${bloqueExtrasHTML}
 
             <div class="nota-final-box">
                 <span>NOTA FINAL</span>
-                <span>${val(est, 'NOTA FINAL')}</span>
+                <span>${val(est, 17)}</span>
             </div>
         `;
     }
@@ -226,3 +231,12 @@
 
 </body>
 </html>
+
+
+
+
+
+
+
+
+
