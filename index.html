@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Notas - Ingeniería Autotrónica</title>
+    <!-- Librería PapaParse para leer el CSV de Google Drive de forma segura -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 30px 15px;
+        }
+        .container {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            width: 100%;
+            max-width: 550px;
+        }
+        h2 {
+            margin-top: 0;
+            color: #0f172a;
+            text-align: center;
+            font-size: 22px;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        button {
+            padding: 12px 20px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        button:hover { background-color: #1d4ed8; }
+        .estudiante-header {
+            background: #eff6ff;
+            border-left: 4px solid #2563eb;
+            padding: 12px 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+        .estudiante-header h3 { margin: 0 0 4px 0; color: #1e3a8a; font-size: 18px; }
+        .estudiante-header p { margin: 0; color: #475569; font-size: 14px; }
+        .bloque {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 12px;
+            background: #f8fafc;
+        }
+        .bloque-titulo {
+            font-weight: bold;
+            color: #0f172a;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+        .fila {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            font-size: 14px;
+        }
+        .fila.total {
+            font-weight: bold;
+            color: #1d4ed8;
+            border-top: 1px dashed #cbd5e1;
+            margin-top: 4px;
+            padding-top: 6px;
+        }
+        .nota-final-box {
+            background: #0f172a;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .error { color: #dc2626; text-align: center; font-weight: 600; }
+        .estado { color: #64748b; text-align: center; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Consulta de Calificaciones</h2>
+    <div class="search-box">
+        <input type="text" id="inputCarnet" placeholder="Ingresa tu número de Carnet..." onkeypress="if(event.key === 'Enter') buscarNotas()">
+        <button onclick="buscarNotas()">Consultar</button>
+    </div>
+    <div id="resultado"><p class="estado">Cargando base de datos...</p></div>
+</div>
+
+<script>
+    // PEGA AQUÍ EL ENLACE CSV DE GOOGLE DRIVE (Paso 1)
+    const URL_CSV_DRIVE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQsR_Fa1nm8extES2lTw5g4Ru_EDDuDhyVqoGPNgWVNxo4ON-thz96Qo_dWQ4UXVcRXDUrF--IEPXPQ/pub?gid=390040772&single=true&output=csv";
+
+    let estudiantes = [];
+
+    window.addEventListener('DOMContentLoaded', () => {
+        Papa.parse(URL_CSV_DRIVE + "&t=" + Date.now(), {
+            download: true,
+            header: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                estudiantes = results.data;
+                document.getElementById('resultado').innerHTML = '';
+            },
+            error: function(err) {
+                document.getElementById('resultado').innerHTML = '<p class="error">Error al conectar con Google Drive.</p>';
+            }
+        });
+    });
+
+    function val(fila, col) {
+        const v = fila[col];
+        return (v === undefined || v === null || String(v).trim() === '') ? '0' : String(v).trim();
+    }
+
+    function limpiarCarnet(c) {
+        return String(c || '').trim().replace(/\.0$/, '');
+    }
+
+    function buscarNotas() {
+        const buscado = limpiarCarnet(document.getElementById('inputCarnet').value);
+        const contenedor = document.getElementById('resultado');
+
+        if (!buscado) {
+            contenedor.innerHTML = '<p class="error">Por favor, ingresa tu número de carnet.</p>';
+            return;
+        }
+
+        const est = estudiantes.find(f => limpiarCarnet(f['CARNET']) === buscado);
+
+        if (!est) {
+            contenedor.innerHTML = '<p class="error">Carnet no encontrado. Verifica el número ingresado.</p>';
+            return;
+        }
+
+        const extra1 = parseFloat(val(est, 'puntos adicionales')) || 0;
+        const extra2 = parseFloat(val(est, 'puntos adicionales.1')) || 0;
+        const totalExtras = extra1 + extra2;
+
+        contenedor.innerHTML = `
+            <div class="estudiante-header">
+                <h3>${val(est, 'APELLIDOS')} ${val(est, 'NOMBRES')}</h3>
+                <p><strong>Carnet:</strong> ${limpiarCarnet(est['CARNET'])}</p>
+            </div>
+
+            <div class="bloque">
+                <div class="bloque-titulo">Primer Parcial</div>
+                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 'primer parcial evaluacion /5')}</span></div>
+                <div class="fila"><span>Práctica (/5):</span><span>${val(est, 'primer parcial practica /5')}</span></div>
+                <div class="fila"><span>Asistencia (/20):</span><span>${val(est, 'primer parcial asistencia /20')}</span></div>
+                <div class="fila total"><span>Total Primer Parcial (/30):</span><span>${val(est, 'Total primer parcial/30')}</span></div>
+            </div>
+
+            <div class="bloque">
+                <div class="bloque-titulo">Segundo Parcial</div>
+                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 'segundo parcial evaluacion /5')}</span></div>
+                <div class="fila"><span>Práctica (/5):</span><span>${val(est, 'segundo parcial practica /5')}</span></div>
+                <div class="fila"><span>Asistencia (/20):</span><span>${val(est, 'segundo parcial asistencia /20')}</span></div>
+                <div class="fila total"><span>Total Segundo Parcial (/30):</span><span>${val(est, 'Total segundo parcial/30')}</span></div>
+            </div>
+
+            <div class="bloque">
+                <div class="bloque-titulo">Tercer Parcial</div>
+                <div class="fila"><span>Evaluación (/5):</span><span>${val(est, 'Tercer parcial evaluacion /5')}</span></div>
+                <div class="fila"><span>Práctica (/15):</span><span>${val(est, 'Tercer parcial practica /15')}</span></div>
+                <div class="fila"><span>Proyecto (/20):</span><span>${val(est, 'Tercer parcial proyecto /20')}</span></div>
+                <div class="fila total"><span>Total Tercer Parcial:</span><span>${val(est, 'Total tercer parcial')}</span></div>
+            </div>
+
+            ${totalExtras > 0 ? `
+            <div class="bloque">
+                <div class="fila total" style="border-top:none; margin-top:0; padding-top:0;">
+                    <span>Puntos Adicionales:</span><span>+${totalExtras}</span>
+                </div>
+            </div>` : ''}
+
+            <div class="nota-final-box">
+                <span>NOTA FINAL</span>
+                <span>${val(est, 'NOTA FINAL')}</span>
+            </div>
+        `;
+    }
+</script>
+
+</body>
+</html>
