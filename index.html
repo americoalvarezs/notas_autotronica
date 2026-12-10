@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Consulta de Notas - Ingeniería Autotrónica</title>
-    <!-- Librería PapaParse para leer el CSV de Google Drive de forma segura -->
+    <!-- Librería PapaParse para leer el CSV de Google Drive -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <style>
         body {
@@ -119,24 +119,30 @@
 </div>
 
 <script>
-    // PEGA AQUÍ EL ENLACE CSV DE GOOGLE DRIVE (Paso 1)
-    const URL_CSV_DRIVE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQsR_Fa1nm8extES2lTw5g4Ru_EDDuDhyVqoGPNgWVNxo4ON-thz96Qo_dWQ4UXVcRXDUrF--IEPXPQ/pub?gid=390040772&single=true&output=csv";
+    // PEGA AQUÍ EL ENLACE CSV DE GOOGLE DRIVE
+    const URL_CSV_DRIVE = "PEGA_AQUI_TU_ENLACE_CSV_DE_GOOGLE_DRIVE";
 
     let estudiantes = [];
 
-    window.addEventListener('DOMContentLoaded', () => {
-        Papa.parse(URL_CSV_DRIVE + "&t=" + Date.now(), {
-            download: true,
-            header: true,
-            skipEmptyLines: true,
-            complete: function(results) {
-                estudiantes = results.data;
-                document.getElementById('resultado').innerHTML = '';
-            },
-            error: function(err) {
-                document.getElementById('resultado').innerHTML = '<p class="error">Error al conectar con Google Drive.</p>';
-            }
-        });
+    window.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const separador = URL_CSV_DRIVE.includes('?') ? '&' : '?';
+            const response = await fetch(URL_CSV_DRIVE + separador + "t=" + Date.now(), {
+                cache: "no-store"
+            });
+            const csvText = await response.text();
+            
+            const results = Papa.parse(csvText, {
+                header: true,
+                skipEmptyLines: true
+            });
+            
+            estudiantes = results.data;
+            document.getElementById('resultado').innerHTML = '';
+        } catch (err) {
+            document.getElementById('resultado').innerHTML = '<p class="error">Error al conectar con Google Drive.</p>';
+            console.error(err);
+        }
     });
 
     function val(fila, col) {
@@ -164,9 +170,19 @@
             return;
         }
 
-        const extra1 = parseFloat(val(est, 'puntos adicionales')) || 0;
-        const extra2 = parseFloat(val(est, 'puntos adicionales.1')) || 0;
-        const totalExtras = extra1 + extra2;
+        const extraA = parseFloat(val(est, 'puntos adicionales')) || 0;
+        const extraB = parseFloat(val(est, 'puntos adicionales.1')) || 0;
+
+        let bloqueExtrasHTML = '';
+        if (extraA > 0 || extraB > 0) {
+            bloqueExtrasHTML = `
+                <div class="bloque">
+                    <div class="bloque-titulo">Puntos Adicionales</div>
+                    ${extraA > 0 ? `<div class="fila"><span>Puntos adicionales A:</span><span>+${extraA}</span></div>` : ''}
+                    ${extraB > 0 ? `<div class="fila"><span>Puntos adicionales B:</span><span>+${extraB}</span></div>` : ''}
+                </div>
+            `;
+        }
 
         contenedor.innerHTML = `
             <div class="estudiante-header">
@@ -198,12 +214,7 @@
                 <div class="fila total"><span>Total Tercer Parcial:</span><span>${val(est, 'Total tercer parcial')}</span></div>
             </div>
 
-            ${totalExtras > 0 ? `
-            <div class="bloque">
-                <div class="fila total" style="border-top:none; margin-top:0; padding-top:0;">
-                    <span>Puntos Adicionales:</span><span>+${totalExtras}</span>
-                </div>
-            </div>` : ''}
+            ${bloqueExtrasHTML}
 
             <div class="nota-final-box">
                 <span>NOTA FINAL</span>
